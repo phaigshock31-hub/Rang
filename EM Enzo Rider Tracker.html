@@ -1,0 +1,1154 @@
+<!DOCTYPE html>
+<html lang="th" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>EM Enzo Rider Tracker - บันทึกสถิติมอเตอร์ไซค์ไฟฟ้า</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Kanit & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Kanit', 'Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        ev: {
+                            bg: '#020617',
+                            card: '#0f172a',
+                            cardHover: '#1e293b',
+                            border: '#1e293b',
+                            emerald: '#10b981',
+                            cyan: '#06b6d4',
+                            amber: '#f59e0b',
+                            rose: '#f43f5e'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #020617;
+            color: #f8fafc;
+            -webkit-tap-highlight-color: transparent;
+            padding-bottom: 84px; /* Space for bottom nav */
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 4px;
+            height: 4px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 4px;
+        }
+        .glass-nav {
+            background: rgba(15, 23, 42, 0.88);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+        }
+        .battery-bar {
+            transition: width 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        .tab-content {
+            display: none;
+            animation: fadeIn 0.25s ease-out;
+        }
+        .tab-content.active {
+            display: block;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="font-sans antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+
+    <!-- Top Header -->
+    <header class="sticky top-0 z-30 glass-nav border-b border-slate-800/80 px-4 py-3">
+        <div class="max-w-lg mx-auto flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+                    <i data-lucide="zap" class="w-5 h-5 text-slate-950 fill-slate-950"></i>
+                </div>
+                <div>
+                    <h1 class="text-base font-bold leading-tight text-white tracking-wide flex items-center gap-1.5">
+                        EM Enzo <span class="text-[10px] font-medium px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">RIDER</span>
+                    </h1>
+                    <p id="header-spec" class="text-[11px] text-slate-400">72V 88Ah (44Ah x 2) • 6.34 kWh</p>
+                </div>
+            </div>
+            <div id="sync-badge" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-800/80 border border-slate-700 text-[11px] text-slate-300">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span>พร้อมบันทึก</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="max-w-lg mx-auto px-4 pt-4 space-y-5">
+
+        <!-- ==================== TAB 1: DASHBOARD ==================== -->
+        <section id="tab-dashboard" class="tab-content active space-y-4">
+            
+            <!-- Low Battery Alert Banner (Hidden by default) -->
+            <div id="low-battery-alert" class="hidden bg-rose-500/15 border border-rose-500/40 rounded-2xl p-3 flex items-center gap-3 text-rose-200 text-sm">
+                <i data-lucide="battery-warning" class="w-5 h-5 text-rose-400 shrink-0"></i>
+                <p id="low-battery-text">แบตเตอรี่คงเหลือต่ำกว่าเกณฑ์แจ้งเตือน กรุณาเตรียมชาร์จไฟ</p>
+            </div>
+
+            <!-- Dual Battery Status Card -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl">
+                <div class="flex items-center justify-between mb-3">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="battery-charging" class="w-4 h-4 text-emerald-400"></i>
+                        <h2 class="text-sm font-semibold text-slate-200">สถานะแบตเตอรี่ล่าสุด (ต่อขนาน)</h2>
+                    </div>
+                    <span id="avg-soc-badge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                        เฉลี่ย --%
+                    </span>
+                </div>
+
+                <!-- Estimated Range Highlight -->
+                <div class="bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 border border-slate-800/90 rounded-xl p-3.5 mb-3.5 flex items-center justify-between">
+                    <div>
+                        <p class="text-[11px] text-slate-400 uppercase tracking-wider">คาดว่าจะวิ่งได้ต่อ (Est. Range)</p>
+                        <div class="flex items-baseline gap-1.5 mt-0.5">
+                            <span id="est-range-val" class="text-3xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-cyan-400">--</span>
+                            <span class="text-xs text-slate-400 font-medium">กม.</span>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <p class="text-[11px] text-slate-400">ความจุคงเหลือโดยประมาณ</p>
+                        <p id="est-kwh-val" class="text-sm font-semibold text-cyan-400 mt-0.5">-- kWh</p>
+                    </div>
+                </div>
+
+                <!-- 2 BMS Progress Bars -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <!-- BMS 1 -->
+                    <div class="bg-slate-950/60 border border-slate-800/80 rounded-xl p-3">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <span id="dash-bms1-name" class="text-xs font-medium text-emerald-300 flex items-center gap-1">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Champ BMS
+                            </span>
+                            <span id="dash-bms1-volt" class="text-[11px] text-slate-400">-- V</span>
+                        </div>
+                        <div class="flex items-end justify-between mb-1">
+                            <span id="dash-bms1-pct" class="text-xl font-bold text-white">--%</span>
+                            <span class="text-[10px] text-slate-500">ลูกที่ 1</span>
+                        </div>
+                        <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                            <div id="dash-bms1-bar" class="battery-bar h-full bg-gradient-to-r from-emerald-600 to-emerald-400 rounded-full" style="width: 0%"></div>
+                        </div>
+                    </div>
+
+                    <!-- BMS 2 -->
+                    <div class="bg-slate-950/60 border border-slate-800/80 rounded-xl p-3">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <span id="dash-bms2-name" class="text-xs font-medium text-cyan-300 flex items-center gap-1">
+                                <span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span> JK BMS
+                            </span>
+                            <span id="dash-bms2-volt" class="text-[11px] text-slate-400">-- V</span>
+                        </div>
+                        <div class="flex items-end justify-between mb-1">
+                            <span id="dash-bms2-pct" class="text-xl font-bold text-white">--%</span>
+                            <span class="text-[10px] text-slate-500">ลูกที่ 2</span>
+                        </div>
+                        <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                            <div id="dash-bms2-bar" class="battery-bar h-full bg-gradient-to-r from-cyan-600 to-cyan-400 rounded-full" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Filter Switch: Today vs All Time -->
+            <div class="flex items-center justify-between">
+                <h2 class="text-sm font-semibold text-slate-300">สรุปสถิติการใช้งาน</h2>
+                <div class="inline-flex bg-slate-900 border border-slate-800 rounded-xl p-1">
+                    <button id="btn-stat-today" onclick="setDashScope('today')" class="px-3 py-1 rounded-lg text-xs font-medium transition bg-emerald-500 text-slate-950">วันนี้</button>
+                    <button id="btn-stat-all" onclick="setDashScope('all')" class="px-3 py-1 rounded-lg text-xs font-medium transition text-slate-400 hover:text-white">ทั้งหมด</button>
+                </div>
+            </div>
+
+            <!-- KPI Grid -->
+            <div class="grid grid-cols-2 gap-3">
+                <!-- Distance -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5">
+                    <div class="flex items-center justify-between text-slate-400 mb-1">
+                        <span class="text-xs">ระยะทางรวม</span>
+                        <i data-lucide="route" class="w-4 h-4 text-emerald-400"></i>
+                    </div>
+                    <p class="text-2xl font-bold text-white"><span id="kpi-dist">0.0</span> <span class="text-xs font-normal text-slate-400">กม.</span></p>
+                    <p id="kpi-rides" class="text-[11px] text-slate-500 mt-0.5">0 รอบการวิ่ง</p>
+                </div>
+
+                <!-- Battery Used -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5">
+                    <div class="flex items-center justify-between text-slate-400 mb-1">
+                        <span class="text-xs">แบตที่ใช้ไปรวม</span>
+                        <i data-lucide="battery-medium" class="w-4 h-4 text-cyan-400"></i>
+                    </div>
+                    <p class="text-2xl font-bold text-white"><span id="kpi-bat-used">0.0</span> <span class="text-xs font-normal text-slate-400">%</span></p>
+                    <p id="kpi-kwh-used" class="text-[11px] text-slate-500 mt-0.5">0.00 kWh</p>
+                </div>
+
+                <!-- Cost -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5">
+                    <div class="flex items-center justify-between text-slate-400 mb-1">
+                        <span class="text-xs">ค่าไฟโดยประมาณ</span>
+                        <i data-lucide="coins" class="w-4 h-4 text-amber-400"></i>
+                    </div>
+                    <p class="text-2xl font-bold text-amber-400"><span id="kpi-cost">0.00</span> <span class="text-xs font-normal text-slate-400">฿</span></p>
+                    <p id="kpi-cost-rate" class="text-[11px] text-slate-500 mt-0.5">4.50 ฿ / kWh</p>
+                </div>
+
+                <!-- Efficiency -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5">
+                    <div class="flex items-center justify-between text-slate-400 mb-1">
+                        <span class="text-xs">อัตราการกินไฟ</span>
+                        <i data-lucide="gauge" class="w-4 h-4 text-purple-400"></i>
+                    </div>
+                    <p class="text-2xl font-bold text-white"><span id="kpi-wh-km">--</span> <span class="text-xs font-normal text-slate-400">Wh/กม.</span></p>
+                    <p id="kpi-km-pct" class="text-[11px] text-emerald-400 mt-0.5">เฉลี่ย -- กม./1%</p>
+                </div>
+            </div>
+
+            <!-- Quick Action Button -->
+            <button onclick="switchTab('log')" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 font-bold text-sm shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-2 active:scale-[0.98] transition">
+                <i data-lucide="plus-circle" class="w-5 h-5"></i>
+                บันทึกการวิ่งรอบใหม่
+            </button>
+
+            <!-- Recent 3 Rides Preview -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="text-sm font-semibold text-slate-200">บันทึกล่าสุด</h3>
+                    <button onclick="switchTab('history')" class="text-xs text-cyan-400 hover:underline">ดูทั้งหมด →</button>
+                </div>
+                <div id="recent-rides-list" class="space-y-2.5">
+                    <p class="text-xs text-slate-500 text-center py-4">ยังไม่มีข้อมูลการวิ่ง</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 2: LOG RIDE ==================== -->
+        <section id="tab-log" class="tab-content space-y-4">
+            <div class="flex items-center justify-between">
+                <h2 class="text-lg font-bold text-white flex items-center gap-2">
+                    <i data-lucide="clipboard-plus" class="w-5 h-5 text-emerald-400"></i>
+                    บันทึกการวิ่งรอบใหม่
+                </h2>
+            </div>
+
+            <form id="ride-form" onsubmit="saveRide(event)" class="space-y-4">
+                <!-- Date & Time -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">วันที่และเวลา</label>
+                        <input type="datetime-local" id="input-datetime" required
+                            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500">
+                    </div>
+
+                    <!-- Distance Mode Toggle -->
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label class="text-xs text-slate-400">การคำนวณระยะทาง</label>
+                            <div class="inline-flex bg-slate-950 border border-slate-800 rounded-lg p-0.5">
+                                <button type="button" id="dist-mode-direct" onclick="setDistMode('direct')" class="px-2.5 py-1 rounded-md text-[11px] font-medium bg-emerald-500/20 text-emerald-400">กรอก กม. ตรงๆ</button>
+                                <button type="button" id="dist-mode-odo" onclick="setDistMode('odo')" class="px-2.5 py-1 rounded-md text-[11px] font-medium text-slate-400">จากเลขไมล์</button>
+                            </div>
+                        </div>
+
+                        <!-- Direct Distance -->
+                        <div id="box-dist-direct">
+                            <div class="relative">
+                                <input type="number" step="0.1" min="0" id="input-distance" placeholder="เช่น 24.5"
+                                    class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-3 text-base font-semibold text-white focus:outline-none focus:border-emerald-500 pr-12">
+                                <span class="absolute right-4 top-1/2 -translate-y-1/2 text-xs text-slate-400">กม.</span>
+                            </div>
+                        </div>
+
+                        <!-- Odometer -->
+                        <div id="box-dist-odo" class="hidden grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-[11px] text-slate-400 mb-1">ไมล์เริ่มต้น</label>
+                                <input type="number" step="0.1" min="0" id="input-odo-start" oninput="calcOdoDist()" placeholder="1200"
+                                    class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] text-slate-400 mb-1">ไมล์สิ้นสุด</label>
+                                <input type="number" step="0.1" min="0" id="input-odo-end" oninput="calcOdoDist()" placeholder="1224.5"
+                                    class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500">
+                            </div>
+                            <p id="odo-preview" class="col-span-2 text-xs text-emerald-400 text-right">ระยะทางที่คำนวณได้: 0.0 กม.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Battery Input Section -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <label class="text-sm font-semibold text-slate-200 flex items-center gap-1.5">
+                            <i data-lucide="battery" class="w-4 h-4 text-cyan-400"></i> ข้อมูลแบตเตอรี่
+                        </label>
+                        <div class="inline-flex bg-slate-950 border border-slate-800 rounded-lg p-0.5">
+                            <button type="button" id="bms-mode-split" onclick="setBmsMode('split')" class="px-2.5 py-1 rounded-md text-[11px] font-medium bg-cyan-500/20 text-cyan-300">แยก 2 BMS</button>
+                            <button type="button" id="bms-mode-combined" onclick="setBmsMode('combined')" class="px-2.5 py-1 rounded-md text-[11px] font-medium text-slate-400">รวม 2 ลูก</button>
+                        </div>
+                    </div>
+
+                    <!-- Split 2 BMS Mode -->
+                    <div id="box-bms-split" class="space-y-3">
+                        <!-- BMS 1 -->
+                        <div class="bg-slate-950/70 border border-emerald-500/20 rounded-xl p-3 space-y-2">
+                            <div class="flex items-center justify-between">
+                                <span id="form-bms1-name" class="text-xs font-semibold text-emerald-400">ลูกที่ 1: Champ BMS</span>
+                                <span class="text-[10px] text-slate-500">72V 44Ah</span>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2.5">
+                                <div>
+                                    <label class="block text-[10px] text-slate-400 mb-0.5">% ก่อนวิ่ง</label>
+                                    <input type="number" step="0.1" min="0" max="100" id="bms1-start-pct" placeholder="100"
+                                        class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500">
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] text-slate-400 mb-0.5">% หลังวิ่ง</label>
+                                    <input type="number" step="0.1" min="0" max="100" id="bms1-end-pct" placeholder="75"
+                                        class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500">
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] text-slate-400 mb-0.5">แรงดันก่อน (V) ไม่บังคับ</label>
+                                    <input type="number" step="0.1" id="bms1-start-v" placeholder="83.5"
+                                        class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500">
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] text-slate-400 mb-0.5">แรงดันหลัง (V) ไม่บังคับ</label>
+                                    <input type="number" step="0.1" id="bms1-end-v" placeholder="76.2"
+                                        class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- BMS 2 -->
+                        <div class="bg-slate-950/70 border border-cyan-500/20 rounded-xl p-3 space-y-2">
+                            <div class="flex items-center justify-between">
+                                <span id="form-bms2-name" class="text-xs font-semibold text-cyan-400">ลูกที่ 2: JK BMS</span>
+                                <span class="text-[10px] text-slate-500">72V 44Ah</span>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2.5">
+                                <div>
+                                    <label class="block text-[10px] text-slate-400 mb-0.5">% ก่อนวิ่ง</label>
+                                    <input type="number" step="0.1" min="0" max="100" id="bms2-start-pct" placeholder="100"
+                                        class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-sm text-white focus:outline-none focus:border-cyan-500">
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] text-slate-400 mb-0.5">% หลังวิ่ง</label>
+                                    <input type="number" step="0.1" min="0" max="100" id="bms2-end-pct" placeholder="74"
+                                        class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-sm text-white focus:outline-none focus:border-cyan-500">
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] text-slate-400 mb-0.5">แรงดันก่อน (V) ไม่บังคับ</label>
+                                    <input type="number" step="0.1" id="bms2-start-v" placeholder="83.6"
+                                        class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-cyan-500">
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] text-slate-400 mb-0.5">แรงดันหลัง (V) ไม่บังคับ</label>
+                                    <input type="number" step="0.1" id="bms2-end-v" placeholder="76.0"
+                                        class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-cyan-500">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Combined Mode -->
+                    <div id="box-bms-combined" class="hidden bg-slate-950/70 border border-slate-700 rounded-xl p-3 space-y-2">
+                        <p class="text-[11px] text-slate-400">กรอกค่า % เฉลี่ยรวมของทั้ง 2 ลูก</p>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-[11px] text-slate-400 mb-1">% ก่อนวิ่ง (รวม)</label>
+                                <input type="number" step="0.1" min="0" max="100" id="comb-start-pct" placeholder="100"
+                                    class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] text-slate-400 mb-1">% หลังวิ่ง (รวม)</label>
+                                <input type="number" step="0.1" min="0" max="100" id="comb-end-pct" placeholder="75"
+                                    class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Orders & Notes -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">จำนวนออเดอร์ที่วิ่งได้ (ไม่บังคับ)</label>
+                        <input type="number" min="0" id="input-orders" placeholder="เช่น 12"
+                            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">หมายเหตุ (โซนที่วิ่ง / โหมด Eco-Sport / สภาพอากาศ)</label>
+                        <textarea id="input-note" rows="2" placeholder="เช่น วิ่งโซนสัตหีบ โหมด Sport ลมแรง..."
+                            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500"></textarea>
+                    </div>
+                </div>
+
+                <button type="submit" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 font-bold text-base shadow-lg shadow-emerald-500/20 active:scale-[0.98] transition flex items-center justify-center gap-2">
+                    <i data-lucide="save" class="w-5 h-5"></i>
+                    บันทึกข้อมูลการวิ่ง
+                </button>
+            </form>
+        </section>
+
+        <!-- ==================== TAB 3: HISTORY & ANALYTICS ==================== -->
+        <section id="tab-history" class="tab-content space-y-4">
+            <div class="flex items-center justify-between">
+                <h2 class="text-lg font-bold text-white flex items-center gap-2">
+                    <i data-lucide="bar-chart-3" class="w-5 h-5 text-cyan-400"></i>
+                    ประวัติและสถิติ
+                </h2>
+                <button onclick="exportCSV()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-xs font-medium text-emerald-400 hover:bg-slate-700 transition">
+                    <i data-lucide="download" class="w-3.5 h-3.5"></i> Export CSV
+                </button>
+            </div>
+
+            <!-- Range Filter -->
+            <div class="flex gap-1.5 overflow-x-auto pb-1">
+                <button onclick="setHistoryFilter('today')" id="hf-today" class="hf-btn shrink-0 px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-900 border border-slate-800 text-slate-400">วันนี้</button>
+                <button onclick="setHistoryFilter('7d')" id="hf-7d" class="hf-btn shrink-0 px-3 py-1.5 rounded-xl text-xs font-medium bg-emerald-500/20 border border-emerald-500/40 text-emerald-400">7 วันล่าสุด</button>
+                <button onclick="setHistoryFilter('30d')" id="hf-30d" class="hf-btn shrink-0 px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-900 border border-slate-800 text-slate-400">30 วันล่าสุด</button>
+                <button onclick="setHistoryFilter('all')" id="hf-all" class="hf-btn shrink-0 px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-900 border border-slate-800 text-slate-400">ทั้งหมด</button>
+            </div>
+
+            <!-- Charts -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+                <h3 class="text-xs font-semibold text-slate-300 mb-2">ระยะทางรายวัน (กม.)</h3>
+                <div class="h-44 relative">
+                    <canvas id="chart-distance"></canvas>
+                </div>
+            </div>
+
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+                <h3 class="text-xs font-semibold text-slate-300 mb-2">อัตราการกินไฟ (Wh/กม.)</h3>
+                <div class="h-44 relative">
+                    <canvas id="chart-efficiency"></canvas>
+                </div>
+            </div>
+
+            <!-- History List -->
+            <div class="space-y-2.5">
+                <div class="flex justify-between items-center">
+                    <h3 class="text-sm font-semibold text-slate-300">รายการบันทึกทั้งหมด</h3>
+                    <span id="history-count" class="text-xs text-slate-500">0 รายการ</span>
+                </div>
+                <div id="history-list" class="space-y-2.5"></div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 4: SETTINGS ==================== -->
+        <section id="tab-settings" class="tab-content space-y-4">
+            <h2 class="text-lg font-bold text-white flex items-center gap-2">
+                <i data-lucide="settings" class="w-5 h-5 text-emerald-400"></i>
+                ตั้งค่ารถและแบตเตอรี่
+            </h2>
+
+            <form id="settings-form" onsubmit="saveSettings(event)" class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-4">
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">แรงดันระบบ (V)</label>
+                        <input type="number" step="0.1" id="set-voltage" required
+                            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">ความจุต่อลูก (Ah)</label>
+                        <input type="number" step="0.1" id="set-ah" required
+                            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">ชื่อแบตลูกที่ 1</label>
+                        <input type="text" id="set-bms1-name" required
+                            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">ชื่อแบตลูกที่ 2</label>
+                        <input type="text" id="set-bms2-name" required
+                            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-500">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">ค่าไฟ (บาท/kWh)</label>
+                        <input type="number" step="0.01" id="set-rate" required
+                            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">แจ้งเตือนแบตต่ำ (%)</label>
+                        <input type="number" min="5" max="50" id="set-low-alert" required
+                            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-rose-500">
+                    </div>
+                </div>
+
+                <button type="submit" class="w-full py-3 rounded-xl bg-emerald-500 text-slate-950 font-bold text-sm hover:bg-emerald-400 transition">
+                    บันทึกการตั้งค่า
+                </button>
+            </form>
+
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+                <h3 class="text-sm font-semibold text-slate-300">จัดการข้อมูล</h3>
+                <button type="button" onclick="confirmClearAll()" class="w-full py-2.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-400 text-xs font-medium hover:bg-rose-500/25 transition">
+                    ล้างประวัติการวิ่งทั้งหมด
+                </button>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Bottom Navigation Bar (Mobile-First) -->
+    <nav class="fixed bottom-0 left-0 right-0 z-40 glass-nav border-t border-slate-800/90 px-2 pb-2 pt-1.5">
+        <div class="max-w-lg mx-auto grid grid-cols-4 gap-1">
+            <button onclick="switchTab('dashboard')" id="nav-dashboard" class="nav-btn flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-emerald-400 transition">
+                <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+                <span class="text-[10px] font-medium">แดชบอร์ด</span>
+            </button>
+            <button onclick="switchTab('log')" id="nav-log" class="nav-btn flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-slate-400 hover:text-slate-200 transition">
+                <i data-lucide="plus-square" class="w-5 h-5"></i>
+                <span class="text-[10px] font-medium">บันทึกวิ่ง</span>
+            </button>
+            <button onclick="switchTab('history')" id="nav-history" class="nav-btn flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-slate-400 hover:text-slate-200 transition">
+                <i data-lucide="line-chart" class="w-5 h-5"></i>
+                <span class="text-[10px] font-medium">สถิติ/ประวัติ</span>
+            </button>
+            <button onclick="switchTab('settings')" id="nav-settings" class="nav-btn flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-slate-400 hover:text-slate-200 transition">
+                <i data-lucide="sliders-horizontal" class="w-5 h-5"></i>
+                <span class="text-[10px] font-medium">ตั้งค่า</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-slate-800 border border-emerald-500/40 text-emerald-300 text-xs font-medium shadow-2xl opacity-0 pointer-events-none transition-all duration-300 flex items-center gap-2">
+        <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+        <span id="toast-msg">บันทึกสำเร็จ</span>
+    </div>
+
+    <!-- Custom Confirm Modal -->
+    <div id="modal-confirm" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl p-5 max-w-xs w-full space-y-4 shadow-2xl">
+            <h3 id="modal-title" class="text-base font-bold text-white">ยืนยันการลบ?</h3>
+            <p id="modal-desc" class="text-xs text-slate-400">การดำเนินการนี้ไม่สามารถย้อนกลับได้</p>
+            <div class="grid grid-cols-2 gap-2.5">
+                <button onclick="closeModal()" class="py-2.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-medium">ยกเลิก</button>
+                <button id="modal-confirm-btn" class="py-2.5 rounded-xl bg-rose-500 text-white text-xs font-bold">ยืนยัน</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==================== DEFAULT STATE & STORAGE ====================
+        const DEFAULT_SETTINGS = {
+            voltage: 72,
+            ahPerPack: 44,
+            bms1Name: 'Champ BMS',
+            bms2Name: 'JK BMS',
+            elecRate: 4.5,
+            lowAlertPct: 20
+        };
+
+        // Initial sample rides so the dashboard looks rich on first load
+        const SAMPLE_RIDES = [
+            {
+                id: 'sample-1',
+                datetime: getLocalDatetimeOffset(-2),
+                distance: 48.5,
+                mode: 'split',
+                bms1: { startPct: 100, endPct: 68, startV: 83.6, endV: 75.8 },
+                bms2: { startPct: 100, endPct: 67, startV: 83.7, endV: 75.6 },
+                avgStartPct: 100,
+                avgEndPct: 67.5,
+                pctUsed: 32.5,
+                orders: 14,
+                note: 'วิ่งโซนตลาดสัตหีบ โหมด Eco สลับ Sport'
+            },
+            {
+                id: 'sample-2',
+                datetime: getLocalDatetimeOffset(-1),
+                distance: 52.0,
+                mode: 'split',
+                bms1: { startPct: 95, endPct: 58, startV: 82.4, endV: 74.1 },
+                bms2: { startPct: 95, endPct: 57, startV: 82.5, endV: 73.9 },
+                avgStartPct: 95,
+                avgEndPct: 57.5,
+                pctUsed: 37.5,
+                orders: 16,
+                note: 'ลมแรงช่วงบ่าย วิ่งทางไกลหลายรอบ'
+            }
+        ];
+
+        function getLocalDatetimeOffset(daysOffset = 0) {
+            const d = new Date();
+            d.setDate(d.getDate() + daysOffset);
+            const pad = (n) => String(n).padStart(2, '0');
+            return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        }
+
+        let settings = loadJSON('em_enzo_settings', DEFAULT_SETTINGS);
+        let rides = loadJSON('em_enzo_rides', SAMPLE_RIDES);
+        let dashScope = 'today'; // 'today' | 'all'
+        let historyFilter = '7d'; // 'today' | '7d' | '30d' | 'all'
+        let distMode = 'direct'; // 'direct' | 'odo'
+        let bmsMode = 'split'; // 'split' | 'combined'
+        let distChart = null;
+        let effChart = null;
+
+        function loadJSON(key, fallback) {
+            try {
+                const raw = localStorage.getItem(key);
+                return raw ? JSON.parse(raw) : fallback;
+            } catch {
+                return fallback;
+            }
+        }
+
+        function saveJSON(key, data) {
+            try {
+                localStorage.setItem(key, JSON.stringify(data));
+            } catch (e) {
+                console.warn('Storage error:', e);
+            }
+        }
+
+        // ==================== CALCULATIONS ====================
+        function getTotalKwh() {
+            return (settings.voltage * settings.ahPerPack * 2) / 1000;
+        }
+
+        function getTodayStr() {
+            const d = new Date();
+            const pad = (n) => String(n).padStart(2, '0');
+            return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+        }
+
+        // ==================== NAVIGATION & UI HELPERS ====================
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.getElementById(`tab-${tabId}`).classList.add('active');
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('text-emerald-400');
+                btn.classList.add('text-slate-400');
+            });
+            const activeNav = document.getElementById(`nav-${tabId}`);
+            activeNav.classList.remove('text-slate-400');
+            activeNav.classList.add('text-emerald-400');
+
+            if (tabId === 'history') {
+                renderHistoryAndCharts();
+            } else if (tabId === 'dashboard') {
+                renderDashboard();
+            } else if (tabId === 'log') {
+                if (!document.getElementById('input-datetime').value) {
+                    document.getElementById('input-datetime').value = getLocalDatetimeOffset(0);
+                }
+            }
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-msg').textContent = msg;
+            toast.classList.remove('opacity-0', 'pointer-events-none');
+            toast.classList.add('opacity-100');
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'pointer-events-none');
+                toast.classList.remove('opacity-100');
+            }, 2500);
+        }
+
+        let confirmCallback = null;
+        function openConfirmModal(title, desc, onConfirm) {
+            document.getElementById('modal-title').textContent = title;
+            document.getElementById('modal-desc').textContent = desc;
+            confirmCallback = onConfirm;
+            const modal = document.getElementById('modal-confirm');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+        function closeModal() {
+            const modal = document.getElementById('modal-confirm');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            confirmCallback = null;
+        }
+        document.getElementById('modal-confirm-btn').addEventListener('click', () => {
+            if (confirmCallback) confirmCallback();
+            closeModal();
+        });
+
+        // ==================== FORM CONTROLS ====================
+        function setDistMode(mode) {
+            distMode = mode;
+            const btnDirect = document.getElementById('dist-mode-direct');
+            const btnOdo = document.getElementById('dist-mode-odo');
+            const boxDirect = document.getElementById('box-dist-direct');
+            const boxOdo = document.getElementById('box-dist-odo');
+
+            if (mode === 'direct') {
+                btnDirect.className = 'px-2.5 py-1 rounded-md text-[11px] font-medium bg-emerald-500/20 text-emerald-400';
+                btnOdo.className = 'px-2.5 py-1 rounded-md text-[11px] font-medium text-slate-400';
+                boxDirect.classList.remove('hidden');
+                boxOdo.classList.add('hidden');
+            } else {
+                btnOdo.className = 'px-2.5 py-1 rounded-md text-[11px] font-medium bg-emerald-500/20 text-emerald-400';
+                btnDirect.className = 'px-2.5 py-1 rounded-md text-[11px] font-medium text-slate-400';
+                boxOdo.classList.remove('hidden');
+                boxDirect.classList.add('hidden');
+            }
+        }
+
+        function calcOdoDist() {
+            const start = parseFloat(document.getElementById('input-odo-start').value) || 0;
+            const end = parseFloat(document.getElementById('input-odo-end').value) || 0;
+            const diff = Math.max(0, end - start);
+            document.getElementById('odo-preview').textContent = `ระยะทางที่คำนวณได้: ${diff.toFixed(1)} กม.`;
+        }
+
+        function setBmsMode(mode) {
+            bmsMode = mode;
+            const btnSplit = document.getElementById('bms-mode-split');
+            const btnComb = document.getElementById('bms-mode-combined');
+            const boxSplit = document.getElementById('box-bms-split');
+            const boxComb = document.getElementById('box-bms-combined');
+
+            if (mode === 'split') {
+                btnSplit.className = 'px-2.5 py-1 rounded-md text-[11px] font-medium bg-cyan-500/20 text-cyan-300';
+                btnComb.className = 'px-2.5 py-1 rounded-md text-[11px] font-medium text-slate-400';
+                boxSplit.classList.remove('hidden');
+                boxComb.classList.add('hidden');
+            } else {
+                btnComb.className = 'px-2.5 py-1 rounded-md text-[11px] font-medium bg-cyan-500/20 text-cyan-300';
+                btnSplit.className = 'px-2.5 py-1 rounded-md text-[11px] font-medium text-slate-400';
+                boxComb.classList.remove('hidden');
+                boxSplit.classList.add('hidden');
+            }
+        }
+
+        // ==================== SAVE RIDE ====================
+        function saveRide(e) {
+            e.preventDefault();
+            const datetime = document.getElementById('input-datetime').value;
+            let distance = 0;
+            if (distMode === 'direct') {
+                distance = parseFloat(document.getElementById('input-distance').value) || 0;
+            } else {
+                const s = parseFloat(document.getElementById('input-odo-start').value) || 0;
+                const end = parseFloat(document.getElementById('input-odo-end').value) || 0;
+                distance = end - s;
+            }
+
+            if (distance <= 0) {
+                showToast('กรุณากรอกระยะทางให้มากกว่า 0 กม.');
+                return;
+            }
+
+            let rideObj = {
+                id: 'ride-' + Date.now(),
+                datetime,
+                distance,
+                mode: bmsMode,
+                orders: parseInt(document.getElementById('input-orders').value) || 0,
+                note: document.getElementById('input-note').value.trim()
+            };
+
+            if (bmsMode === 'split') {
+                const b1s = parseFloat(document.getElementById('bms1-start-pct').value);
+                const b1e = parseFloat(document.getElementById('bms1-end-pct').value);
+                const b2s = parseFloat(document.getElementById('bms2-start-pct').value);
+                const b2e = parseFloat(document.getElementById('bms2-end-pct').value);
+
+                if ([b1s, b1e, b2s, b2e].some(isNaN)) {
+                    showToast('กรุณากรอก % แบตเตอรี่ให้ครบทั้ง 2 ลูก');
+                    return;
+                }
+                rideObj.bms1 = {
+                    startPct: b1s,
+                    endPct: b1e,
+                    startV: parseFloat(document.getElementById('bms1-start-v').value) || null,
+                    endV: parseFloat(document.getElementById('bms1-end-v').value) || null
+                };
+                rideObj.bms2 = {
+                    startPct: b2s,
+                    endPct: b2e,
+                    startV: parseFloat(document.getElementById('bms2-start-v').value) || null,
+                    endV: parseFloat(document.getElementById('bms2-end-v').value) || null
+                };
+                rideObj.avgStartPct = (b1s + b2s) / 2;
+                rideObj.avgEndPct = (b1e + b2e) / 2;
+                rideObj.pctUsed = Math.max(0, rideObj.avgStartPct - rideObj.avgEndPct);
+            } else {
+                const cs = parseFloat(document.getElementById('comb-start-pct').value);
+                const ce = parseFloat(document.getElementById('comb-end-pct').value);
+                if (isNaN(cs) || isNaN(ce)) {
+                    showToast('กรุณากรอก % ก่อนและหลังวิ่ง');
+                    return;
+                }
+                rideObj.avgStartPct = cs;
+                rideObj.avgEndPct = ce;
+                rideObj.pctUsed = Math.max(0, cs - ce);
+                rideObj.bms1 = { startPct: cs, endPct: ce, startV: null, endV: null };
+                rideObj.bms2 = { startPct: cs, endPct: ce, startV: null, endV: null };
+            }
+
+            rides.unshift(rideObj);
+            rides.sort((a, b) => new Date(b.datetime) - new Date(a.datetime));
+            saveJSON('em_enzo_rides', rides);
+
+            document.getElementById('ride-form').reset();
+            document.getElementById('input-datetime').value = getLocalDatetimeOffset(0);
+            showToast('บันทึกข้อมูลการวิ่งเรียบร้อยแล้ว!');
+            switchTab('dashboard');
+        }
+
+        // ==================== DASHBOARD RENDERING ====================
+        function setDashScope(scope) {
+            dashScope = scope;
+            const btnT = document.getElementById('btn-stat-today');
+            const btnA = document.getElementById('btn-stat-all');
+            if (scope === 'today') {
+                btnT.className = 'px-3 py-1 rounded-lg text-xs font-medium transition bg-emerald-500 text-slate-950';
+                btnA.className = 'px-3 py-1 rounded-lg text-xs font-medium transition text-slate-400 hover:text-white';
+            } else {
+                btnA.className = 'px-3 py-1 rounded-lg text-xs font-medium transition bg-emerald-500 text-slate-950';
+                btnT.className = 'px-3 py-1 rounded-lg text-xs font-medium transition text-slate-400 hover:text-white';
+            }
+            renderDashboard();
+        }
+
+        function renderDashboard() {
+            const totalKwhCap = getTotalKwh();
+            document.getElementById('header-spec').textContent = `${settings.voltage}V ${settings.ahPerPack * 2}Ah (${settings.ahPerPack}Ah x 2) • ${totalKwhCap.toFixed(2)} kWh`;
+            document.getElementById('dash-bms1-name').innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> ${settings.bms1Name}`;
+            document.getElementById('dash-bms2-name').innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span> ${settings.bms2Name}`;
+            document.getElementById('form-bms1-name').textContent = `ลูกที่ 1: ${settings.bms1Name}`;
+            document.getElementById('form-bms2-name').textContent = `ลูกที่ 2: ${settings.bms2Name}`;
+
+            // Latest battery status
+            const latest = rides[0];
+            const alertBox = document.getElementById('low-battery-alert');
+
+            // Calculate all-time efficiency for accurate range estimation
+            const allDist = rides.reduce((s, r) => s + r.distance, 0);
+            const allPct = rides.reduce((s, r) => s + r.pctUsed, 0);
+            const avgKmPerPct = allPct > 0 ? allDist / allPct : 1.4; // fallback 1.4 km/%
+
+            if (latest) {
+                const b1 = latest.bms1?.endPct ?? latest.avgEndPct;
+                const b2 = latest.bms2?.endPct ?? latest.avgEndPct;
+                const avgPct = (b1 + b2) / 2;
+
+                document.getElementById('dash-bms1-pct').textContent = `${b1.toFixed(1)}%`;
+                document.getElementById('dash-bms1-bar').style.width = `${Math.min(100, Math.max(0, b1))}%`;
+                document.getElementById('dash-bms1-volt').textContent = latest.bms1?.endV ? `${latest.bms1.endV} V` : '-- V';
+
+                document.getElementById('dash-bms2-pct').textContent = `${b2.toFixed(1)}%`;
+                document.getElementById('dash-bms2-bar').style.width = `${Math.min(100, Math.max(0, b2))}%`;
+                document.getElementById('dash-bms2-volt').textContent = latest.bms2?.endV ? `${latest.bms2.endV} V` : '-- V';
+
+                document.getElementById('avg-soc-badge').textContent = `เฉลี่ย ${avgPct.toFixed(1)}%`;
+                document.getElementById('est-range-val').textContent = (avgPct * avgKmPerPct).toFixed(1);
+                document.getElementById('est-kwh-val').textContent = `${((avgPct / 100) * totalKwhCap).toFixed(2)} kWh`;
+
+                if (avgPct <= settings.lowAlertPct) {
+                    alertBox.classList.remove('hidden');
+                    document.getElementById('low-battery-text').textContent = `แบตเตอรี่เฉลี่ยเหลือ ${avgPct.toFixed(1)}% (ต่ำกว่า ${settings.lowAlertPct}%) กรุณาเตรียมชาร์จไฟ`;
+                } else {
+                    alertBox.classList.add('hidden');
+                }
+            } else {
+                alertBox.classList.add('hidden');
+                document.getElementById('est-range-val').textContent = '--';
+                document.getElementById('est-kwh-val').textContent = '-- kWh';
+            }
+
+            // KPIs for selected scope
+            const todayStr = getTodayStr();
+            const filtered = dashScope === 'today' ? rides.filter(r => r.datetime.startsWith(todayStr)) : rides;
+            const totalDist = filtered.reduce((s, r) => s + r.distance, 0);
+            const totalPctUsed = filtered.reduce((s, r) => s + r.pctUsed, 0);
+            const kwhUsed = (totalPctUsed / 100) * totalKwhCap;
+            const cost = kwhUsed * settings.elecRate;
+            const whPerKm = totalDist > 0 ? (kwhUsed * 1000) / totalDist : 0;
+            const kmPerPct = totalPctUsed > 0 ? totalDist / totalPctUsed : 0;
+
+            document.getElementById('kpi-dist').textContent = totalDist.toFixed(1);
+            document.getElementById('kpi-rides').textContent = `${filtered.length} รอบการวิ่ง`;
+            document.getElementById('kpi-bat-used').textContent = totalPctUsed.toFixed(1);
+            document.getElementById('kpi-kwh-used').textContent = `${kwhUsed.toFixed(2)} kWh`;
+            document.getElementById('kpi-cost').textContent = cost.toFixed(2);
+            document.getElementById('kpi-cost-rate').textContent = `${settings.elecRate.toFixed(2)} ฿ / kWh`;
+            document.getElementById('kpi-wh-km').textContent = whPerKm > 0 ? whPerKm.toFixed(1) : '--';
+            document.getElementById('kpi-km-pct').textContent = kmPerPct > 0 ? `เฉลี่ย ${kmPerPct.toFixed(2)} กม./1%` : 'เฉลี่ย -- กม./1%';
+
+            // Recent 3 rides
+            const recentEl = document.getElementById('recent-rides-list');
+            if (rides.length === 0) {
+                recentEl.innerHTML = `<p class="text-xs text-slate-500 text-center py-4">ยังไม่มีข้อมูลการวิ่ง</p>`;
+            } else {
+                recentEl.innerHTML = rides.slice(0, 3).map(r => {
+                    const dt = new Date(r.datetime);
+                    const dateLabel = dt.toLocaleDateString('th-TH', { day: 'numeric', month: 'short' });
+                    const timeLabel = dt.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+                    return `
+                    <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3 flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-semibold text-white">${r.distance.toFixed(1)} กม. <span class="text-slate-500 font-normal">• ${dateLabel} ${timeLabel}</span></p>
+                            <p class="text-[11px] text-slate-400 mt-0.5 truncate max-w-[200px]">${r.note || 'ไม่มีหมายเหตุ'}</p>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-xs font-bold text-cyan-400">-${r.pctUsed.toFixed(1)}%</span>
+                            <p class="text-[10px] text-slate-500">เหลือ ${r.avgEndPct.toFixed(0)}%</p>
+                        </div>
+                    </div>`;
+                }).join('');
+            }
+        }
+
+        // ==================== HISTORY & CHARTS ====================
+        function setHistoryFilter(f) {
+            historyFilter = f;
+            document.querySelectorAll('.hf-btn').forEach(b => {
+                b.className = 'hf-btn shrink-0 px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-900 border border-slate-800 text-slate-400';
+            });
+            document.getElementById(`hf-${f}`).className = 'hf-btn shrink-0 px-3 py-1.5 rounded-xl text-xs font-medium bg-emerald-500/20 border border-emerald-500/40 text-emerald-400';
+            renderHistoryAndCharts();
+        }
+
+        function getFilteredHistory() {
+            const now = new Date();
+            if (historyFilter === 'today') {
+                const t = getTodayStr();
+                return rides.filter(r => r.datetime.startsWith(t));
+            }
+            if (historyFilter === '7d') {
+                const cut = new Date(now); cut.setDate(cut.getDate() - 7);
+                return rides.filter(r => new Date(r.datetime) >= cut);
+            }
+            if (historyFilter === '30d') {
+                const cut = new Date(now); cut.setDate(cut.getDate() - 30);
+                return rides.filter(r => new Date(r.datetime) >= cut);
+            }
+            return rides;
+        }
+
+        function renderHistoryAndCharts() {
+            const list = getFilteredHistory();
+            document.getElementById('history-count').textContent = `${list.length} รายการ`;
+            const container = document.getElementById('history-list');
+            const totalKwh = getTotalKwh();
+
+            if (list.length === 0) {
+                container.innerHTML = `<div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-xs text-slate-500">ไม่พบประวัติในช่วงเวลานี้</div>`;
+            } else {
+                container.innerHTML = list.map(r => {
+                    const dt = new Date(r.datetime);
+                    const dateStr = dt.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' });
+                    const timeStr = dt.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+                    const kwh = (r.pctUsed / 100) * totalKwh;
+                    const whKm = r.distance > 0 ? (kwh * 1000) / r.distance : 0;
+                    return `
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 space-y-2">
+                        <div class="flex items-start justify-between">
+                            <div>
+                                <p class="text-sm font-bold text-white">${r.distance.toFixed(1)} กม. <span class="text-xs font-normal text-cyan-400 ml-1">(-${r.pctUsed.toFixed(1)}%)</span></p>
+                                <p class="text-[11px] text-slate-400">${dateStr} เวลา ${timeStr} ${r.orders ? `• ${r.orders} ออเดอร์` : ''}</p>
+                            </div>
+                            <button onclick="askDeleteRide('${r.id}')" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2 text-[11px]">
+                            <div class="bg-slate-950/70 rounded-lg px-2.5 py-1.5 border border-slate-800/80">
+                                <span class="text-emerald-400">${settings.bms1Name}:</span> ${r.bms1.startPct}% → ${r.bms1.endPct}%
+                            </div>
+                            <div class="bg-slate-950/70 rounded-lg px-2.5 py-1.5 border border-slate-800/80">
+                                <span class="text-cyan-400">${settings.bms2Name}:</span> ${r.bms2.startPct}% → ${r.bms2.endPct}%
+                            </div>
+                        </div>
+                        <div class="flex items-center justify-between text-[11px] text-slate-400 pt-1">
+                            <span>${r.note || '—'}</span>
+                            <span class="text-amber-400 font-medium">${whKm.toFixed(1)} Wh/กม.</span>
+                        </div>
+                    </div>`;
+                }).join('');
+                lucide.createIcons();
+            }
+
+            // Aggregate by date for charts
+            const daily = {};
+            [...list].reverse().forEach(r => {
+                const day = r.datetime.slice(0, 10);
+                if (!daily[day]) daily[day] = { dist: 0, pct: 0 };
+                daily[day].dist += r.distance;
+                daily[day].pct += r.pctUsed;
+            });
+
+            const labels = Object.keys(daily).map(d => {
+                const dt = new Date(d);
+                return dt.toLocaleDateString('th-TH', { day: 'numeric', month: 'short' });
+            });
+            const distData = Object.values(daily).map(v => +v.dist.toFixed(1));
+            const effData = Object.values(daily).map(v => v.dist > 0 ? +(((v.pct / 100) * totalKwh * 1000) / v.dist).toFixed(1) : 0);
+
+            if (distChart) distChart.destroy();
+            if (effChart) effChart.destroy();
+
+            const commonOpts = {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    x: { ticks: { color: '#94a3b8', font: { size: 10 } }, grid: { display: false } },
+                    y: { ticks: { color: '#94a3b8', font: { size: 10 } }, grid: { color: '#1e293b' } }
+                }
+            };
+
+            distChart = new Chart(document.getElementById('chart-distance'), {
+                type: 'bar',
+                data: {
+                    labels,
+                    datasets: [{
+                        data: distData,
+                        backgroundColor: 'rgba(16, 185, 129, 0.75)',
+                        borderRadius: 6
+                    }]
+                },
+                options: commonOpts
+            });
+
+            effChart = new Chart(document.getElementById('chart-efficiency'), {
+                type: 'line',
+                data: {
+                    labels,
+                    datasets: [{
+                        data: effData,
+                        borderColor: '#06b6d4',
+                        backgroundColor: 'rgba(6, 182, 212, 0.15)',
+                        fill: true,
+                        tension: 0.35,
+                        pointRadius: 4,
+                        pointBackgroundColor: '#06b6d4'
+                    }]
+                },
+                options: commonOpts
+            });
+        }
+
+        function askDeleteRide(id) {
+            openConfirmModal('ลบรายการนี้?', 'คุณต้องการลบประวัติการวิ่งรอบนี้หรือไม่', () => {
+                rides = rides.filter(r => r.id !== id);
+                saveJSON('em_enzo_rides', rides);
+                renderHistoryAndCharts();
+                renderDashboard();
+                showToast('ลบรายการเรียบร้อยแล้ว');
+            });
+        }
+
+        // ==================== EXPORT CSV ====================
+        function exportCSV() {
+            if (rides.length === 0) {
+                showToast('ไม่มีข้อมูลสำหรับส่งออก');
+                return;
+            }
+            const headers = ['DateTime', 'Distance_km', 'BMS1_Start%', 'BMS1_End%', 'BMS2_Start%', 'BMS2_End%', 'Pct_Used', 'Orders', 'Note'];
+            const rows = rides.map(r => [
+                r.datetime,
+                r.distance,
+                r.bms1.startPct,
+                r.bms1.endPct,
+                r.bms2.startPct,
+                r.bms2.endPct,
+                r.pctUsed.toFixed(1),
+                r.orders || 0,
+                `"${(r.note || '').replace(/"/g, '""')}"`
+            ]);
+            const csvContent = '\uFEFF' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `em-enzo-rides-${getTodayStr()}.csv`;
+            link.click();
+            URL.revokeObjectURL(url);
+            showToast('ส่งออกไฟล์ CSV สำเร็จ');
+        }
+
+        // ==================== SETTINGS ====================
+        function loadSettingsForm() {
+            document.getElementById('set-voltage').value = settings.voltage;
+            document.getElementById('set-ah').value = settings.ahPerPack;
+            document.getElementById('set-bms1-name').value = settings.bms1Name;
+            document.getElementById('set-bms2-name').value = settings.bms2Name;
+            document.getElementById('set-rate').value = settings.elecRate;
+            document.getElementById('set-low-alert').value = settings.lowAlertPct;
+        }
+
+        function saveSettings(e) {
+            e.preventDefault();
+            settings = {
+                voltage: parseFloat(document.getElementById('set-voltage').value) || 72,
+                ahPerPack: parseFloat(document.getElementById('set-ah').value) || 44,
+                bms1Name: document.getElementById('set-bms1-name').value.trim() || 'Champ BMS',
+                bms2Name: document.getElementById('set-bms2-name').value.trim() || 'JK BMS',
+                elecRate: parseFloat(document.getElementById('set-rate').value) || 4.5,
+                lowAlertPct: parseInt(document.getElementById('set-low-alert').value) || 20
+            };
+            saveJSON('em_enzo_settings', settings);
+            renderDashboard();
+            showToast('บันทึกการตั้งค่าเรียบร้อยแล้ว');
+        }
+
+        function confirmClearAll() {
+            openConfirmModal('ล้างข้อมูลทั้งหมด?', 'ประวัติการวิ่งทั้งหมดจะถูกลบออกจากเครื่อง', () => {
+                rides = [];
+                saveJSON('em_enzo_rides', rides);
+                renderDashboard();
+                renderHistoryAndCharts();
+                showToast('ล้างข้อมูลเรียบร้อยแล้ว');
+            });
+        }
+
+        // ==================== INIT ====================
+        window.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('input-datetime').value = getLocalDatetimeOffset(0);
+            loadSettingsForm();
+            renderDashboard();
+            lucide.createIcons();
+        });
+    </script>
+</body>
+</html>
